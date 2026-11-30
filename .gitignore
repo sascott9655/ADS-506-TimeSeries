@@ -5,7 +5,7 @@
 .DS_Store
 *_files/
 *.html
-neiss
+neiss/
 **/*_files
 **/*.html
 *.docx

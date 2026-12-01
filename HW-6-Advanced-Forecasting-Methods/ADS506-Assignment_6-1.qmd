@@ -56,17 +56,25 @@ wines_ts |>
 
 ```{r prophet_basic}
 # Create fortified wine time series
-
+fortified <- wines_ts |>
+  filter(Varietal == "Fortified")
 # Training data (through Dec 1993)
-
+train <- fortified |>
+  filter(year(Month) <= 1993)
 # Fit Prophet model
-
+fit_prophet <- train |>
+  model(
+    prophet = prophet(Sales)
+  )
 # Plot components
+fit_prophet |>
+  components() |> 
+  autoplot()
 ```
 
 **Describe what patterns the Prophet model identified in the data.**
 
-*\[Your answer here\]*
+*The prophet model was able to identify a downward trend in the data, and shows some definite sighns of yearly seasonality. The residuals hover plus or minus 500 for the most part. The additive term reflects the seasonality showing that it contributes a lot to the time series data, and the multiplicative term is 0.*
 
 ### b) Compare Prophet with your best model from Assignment 4.1
 

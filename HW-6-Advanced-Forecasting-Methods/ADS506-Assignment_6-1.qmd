@@ -91,6 +91,7 @@ Review Assignment 4.1 for the best performing model. Compare this with a Prophet
 -   use `library(tictoc)` to time the model fitting and forecasting steps
 
 ```{r prophet_comparison}
+set.seed(506)
 tic("Prophet + ARIMA for 1994")
 # Fit both models
 fit_both <- train_fort |>
@@ -103,13 +104,23 @@ toc()
 # Generate forecasts for 1994
 tic("Forecasting")
 fc <- fit_both |>
-  forecast(h = 12)
+  forecast(h = 12, times=100)
 toc()
 
+# Point forecasts in numbers
+fc |>
+  as_tibble() |>
+  select(.model, Month, .mean) |>
+  pivot_wider(names_from = .model, values_from = .mean)
+
 # Calculate accuracy metrics
-fit_both_acc <- accuracy(fc, fortified) |>
+fit_both_acc_table <- accuracy(fc, fortified) |>
   select(.model, RMSE, MAE, MAPE) |>
-  arrange(RMSE)
+  arrange(RMSE) |>
+  gt() |>
+  fmt_number(decimals=2) |>
+  tab_header(title="Forecast Accuracy: Prophet vs Log Prophet vs Auto-Log-ARIMA")
+fit_both_acc_table
 
 # Plot comparison
 fc |>
@@ -121,11 +132,15 @@ fc |>
 
 **Which model performs better on the 1994 validation period?**
 
-*Among the three models, ARIMA with a log transformation performed best on the 1994 holdout, with an RMSE of 274.86 compared to 449.22 for Prophet and 491.32 for Prophet with a log transformation. Within the Prophet models, the log transformation did not improve accuracy, so I would not apply it to Prophet for this series.*
+*Among the three models, ARIMA with a log transformation performed best on the 1994 holdout,
+ with an RMSE of 274.87 compared to RMSE 444.58 for the Prophet model and RMSE 491.32 for the log 
+ Prophet model. Within the Prophet models, the log transformation did not improve accuracy, 
+ so I would not apply it to Prophet for this series.*
 
 **How long does the model and forecast computation take for Fortified wine for the 1994 validation period?**
 
-*The modeling took 0.33 seconds of time to elapsed and the forecasting took 1.79 seconds of time combining for a total of 2.12 seconds.*
+*The modeling took 0.64 seconds of time to elapsed and the forecasting took 
+0.21 seconds of time combining for a total of 0.85 seconds.*
 
 ### c) Compare Prophet results across varietals using Cross-Validation
 
@@ -136,6 +151,7 @@ fc |>
 -   use `library(tictoc)` to time the model fitting and forecasting steps
 
 ```{r prophet_cv_all}
+set.seed(506)
 # Fit both models
 tic("Cross validation fitting and forecasting")
 wines_stretch <- train |>
@@ -145,22 +161,27 @@ fit_cv <- wines_stretch |>
     prophet(Sales)
   )
 fc_cv <- fit_cv |>
-  forecast(h=12)
+  forecast(h=12, times=100)
 toc()
 # report accuracy
-fc_cv |> accuracy(wines_ts) |>
+fc_cv_table <- fc_cv |>
+  accuracy(wines_ts) |>
   select(Varietal, RMSE, MAE, MAPE) |>
-  arrange(MAPE)
+  arrange(MAPE) |>
+  gt() |>
+  fmt_number(decimals = 2) |>
+  tab_header(title = "Cross-Validation Metrics for Prophet Model")
+fc_cv_table
 ```
 
 **Which varietal does Prophet best forecast across the training period?**
 
-*The Prophet model best forecast the Fortified
-Wine Varietal the best with a Mean Absolute Percentage Error of 7.81, the lowest of all varietals.*
+*The Prophet model best forecast the Fortified Wine Varietal on the training period
+the best with a Mean Absolute Percentage Error of 7.76, the lowest of all varietals.*
 
 **How long does the model and forecast computation take for all varietals and all folds?**
 
-*The computation for cross-validation modeling and forecasting took 44.05 seconds elapsed.*
+*The computation for cross-validation modeling and forecasting took 4.12 seconds elapsed.*
 
 ## 2) NNETAR Model Implementation
 
@@ -171,9 +192,13 @@ Wine Varietal the best with a Mean Absolute Percentage Error of 7.81, the lowest
 -   Report the fitted model summary
 
 ```{r nnetar_basic}
+set.seed(506)
 # Fit NNETAR model
+fit_nnetar_fort <- train_fort |>
+  model(nnetar = NNETAR(Sales))
 
 # report the model
+report(fit_nnetar_fort) #NNAR(5,1,4)[12]
 ```
 
 ### b) Compare NNETAR with your best model from Assignment 4.1
@@ -186,23 +211,50 @@ Review Assignment 4.1 for the best performing model. Compare this with an NNETAR
 -   Create a plot showing actual vs predicted values for both models
 
 ```{r nnetar_comparison}
-# Fit both models
+set.seed(506)
+tic("NNETAR + ARIMA fitting")
+fit_nn_arima <- train_fort |>
+  model(
+    nnetar = NNETAR(Sales),
+    auto_log_arima = ARIMA(log(Sales))
+  )
+toc()
 
 # Generate forecasts for 1994
+tic("NNETAR + ARIMA forecasting")
+fc_nn <- fit_nn_arima |>
+  forecast(h = 12, times = 100)
+toc()
 
 # Calculate accuracy metrics
+fc_cv_table2 <- accuracy(fc_nn, fortified) |>
+  select(.model, RMSE, MAE, MAPE) |>
+  arrange(RMSE) |>
+  gt() |>
+  fmt_number(decimals=2) |>
+  tab_header(title="Cross-Validation Test Data Accuracy - NNETAR vs Auto-ARIMA-log")
+fc_cv_table2
 
 # Plot comparison
-
+fc_nn |>
+  autoplot(fortified |> filter(year(Month) >= 1990), level=95) +
+  labs(title="Fortified Wine Sales: NNETAR vs Auto-log-ARIMA",
+       y="Sales")
 ```
 
 **Which model performs better on the 1994 validation period?**
 
-*\[Your answer here\]*
+*The auto-log-ARIMA performs better on the validation period with 
+a resulting RMSE score of 274.87, a MAE of 216.20, and a MAPE of 9.23.
+The NNETAR model performed worse across all three metrics with an
+RMSE of 313.41, a MAE of 248.33 and a MAPE of 11.00*
 
-**How does the commutation time compare between NNETAR and Prophet?**
+**How does the computation time compare between NNETAR and Prophet?**
 
-*\[Your answer here\]*
+*The NNETAR and Auto-ARIMA-Log computation time took longer than 
+Auto-ARIMA-Log and Prophet. The NNETAR + ARIMA took a combine 1.25
+elapsed time compared to Prophet + ARIMA which took 0.85, which is
+a difference of 0.40 seconds betwen Prophet and NNETAR.*
 
 ### c) Compare NNETAR results across varietals using Cross-Validation
 
@@ -214,23 +266,43 @@ Review Assignment 4.1 for the best performing model. Compare this with an NNETAR
 -   hint: set the forecast(times = 100,...) to reduce computation time
 
 ```{r nnetar_all}
-set.seed(506)
-# Fit both models
+set.seed(506) #seed to 999 for next problem
+tic("NNETAR cross validation fitting and forecasting")
+fit_nn_cv <- wines_stretch |>
+  model(nnetar = NNETAR(Sales))
+fc_nn_cv <- fit_nn_cv |>
+  forecast(h = 12, times = 100)
+toc()
 
 # report accuracy metrics
-
+fc_nn_cv |>
+  accuracy(wines_ts) |>
+  select(Varietal, RMSE, MAE, MAPE) |>
+  arrange(MAPE) |>
+  gt() |>
+  fmt_number(columns = c(RMSE, MAE, MAPE), decimals = 2) |>
+  tab_header(title = "NNETAR cross-validation accuracy by varietal")
 ```
 
 **Which varietal does NNETAR best forecast across the training period?**
 
-*\[Your answer here\]*
+*The NNETAR model best forecasts the Fortified wine across the 
+training period with a MAPE of 8.70. Dry white in second place
+has a MAPE of 10.43 showing that the NNETAR model learns 
+the Fortified wine varietal best.*
 
 **Change `seed` value to `999` and re-run the code for 2.c. Comment on what you observe and how it affects your confidence in your prior answer?**
 
-*\[Your answer here\]*
+*When the seed was change to 999, the Dry white varietal has better 
+metrics that are much closer to the Fortified Wine Variteal metric scores.
+The MAPE for Fortified Wine is 9.02 slightly worse than with seed 506 
+and the Dry White had a better MAPE on seed 999 with a score of 9.99.
+This affects my confidence and makes and emphasizes the point of running
+multiple seeds of the same model to learn actually what the difference
+between metric scores are to get a more reliable and consistent answer.*
 
 
 ```{r}
 # total notebook run time
-toc()
+toc() #33.61 seconds total run time. 
 ```

@@ -90,24 +90,39 @@ Review Assignment 4.1 for the best performing model. Compare this with a Prophet
 ```{r prophet_comparison}
 tic("Prophet + ARIMA for 1994")
 # Fit both models
-
+fit_both <- train |>
+  model(
+    prophet = prophet(Sales),
+    log_prophet = prophet(log(Sales)),
+    auto_log_arima = ARIMA(log(Sales))
+  )
+toc()
 # Generate forecasts for 1994
-
+tic("Forecasting")
+fc <- fit_both |>
+  forecast(h = 12)
 toc()
 
 # Calculate accuracy metrics
+fit_both_acc <- accuracy(fc, fortified) |>
+  select(.model, RMSE, MAE, MAPE) |>
+  arrange(RMSE)
 
 # Plot comparison
-
+fc |>
+  autoplot(
+    fortified |> filter(year(Month) >= 1990),
+    level = 95) +
+  labs(title = "Fortified Wine Sales: Prophet vs Log-Prophet vs Auto-log-ARIMA")
 ```
 
 **Which model performs better on the 1994 validation period?**
 
-*\[Your answer here\]*
+*Among the three models, ARIMA with a log transformation performed best on the 1994 holdout, with an RMSE of 274.86 compared to 450.45 for Prophet and 493.63 for Prophet with a log transformation. Within the Prophet models, the log transformation did not improve accuracy, so I would not apply it to Prophet for this series.*
 
 **How long does the model and forecast computation take for Fortified wine for the 1994 validation period?**
 
-*\[Your answer here\]*
+*The modeling took 0.36 seconds of time to elapsed and the forecasting took 1.84 seconds of time combining for a total of 2.20 seconds.*
 
 ### c) Compare Prophet results across varietals using Cross-Validation
 

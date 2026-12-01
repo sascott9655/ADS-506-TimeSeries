@@ -55,19 +55,22 @@ wines_ts |>
 -   Plot the fitted model components (trend, seasonal, remainder, etc.)
 
 ```{r prophet_basic}
+set.seed(506)
 # Create fortified wine time series
 fortified <- wines_ts |>
   filter(Varietal == "Fortified")
 # Training data (through Dec 1993)
-train <- fortified |>
+train <- wines_ts |>
   filter(year(Month) <= 1993)
+train_fort <- fortified |>
+    filter(year(Month) <= 1993)
 # Fit Prophet model
-fit_prophet <- train |>
+fit_prophet_fort <- train_fort |>
   model(
     prophet = prophet(Sales)
   )
 # Plot components
-fit_prophet |>
+fit_prophet_fort |>
   components() |> 
   autoplot()
 ```
@@ -90,7 +93,7 @@ Review Assignment 4.1 for the best performing model. Compare this with a Prophet
 ```{r prophet_comparison}
 tic("Prophet + ARIMA for 1994")
 # Fit both models
-fit_both <- train |>
+fit_both <- train_fort |>
   model(
     prophet = prophet(Sales),
     log_prophet = prophet(log(Sales)),
@@ -118,11 +121,11 @@ fc |>
 
 **Which model performs better on the 1994 validation period?**
 
-*Among the three models, ARIMA with a log transformation performed best on the 1994 holdout, with an RMSE of 274.86 compared to 450.45 for Prophet and 493.63 for Prophet with a log transformation. Within the Prophet models, the log transformation did not improve accuracy, so I would not apply it to Prophet for this series.*
+*Among the three models, ARIMA with a log transformation performed best on the 1994 holdout, with an RMSE of 274.86 compared to 449.22 for Prophet and 491.32 for Prophet with a log transformation. Within the Prophet models, the log transformation did not improve accuracy, so I would not apply it to Prophet for this series.*
 
 **How long does the model and forecast computation take for Fortified wine for the 1994 validation period?**
 
-*The modeling took 0.36 seconds of time to elapsed and the forecasting took 1.84 seconds of time combining for a total of 2.20 seconds.*
+*The modeling took 0.33 seconds of time to elapsed and the forecasting took 1.79 seconds of time combining for a total of 2.12 seconds.*
 
 ### c) Compare Prophet results across varietals using Cross-Validation
 
@@ -134,18 +137,30 @@ fc |>
 
 ```{r prophet_cv_all}
 # Fit both models
-
+tic("Cross validation fitting and forecasting")
+wines_stretch <- train |>
+  stretch_tsibble(.init=60, .step=24)
+fit_cv <- wines_stretch |>
+  model(
+    prophet(Sales)
+  )
+fc_cv <- fit_cv |>
+  forecast(h=12)
+toc()
 # report accuracy
-  
+fc_cv |> accuracy(wines_ts) |>
+  select(Varietal, RMSE, MAE, MAPE) |>
+  arrange(MAPE)
 ```
 
 **Which varietal does Prophet best forecast across the training period?**
 
-*\[Your answer here\]*
+*The Prophet model best forecast the Fortified
+Wine Varietal the best with a Mean Absolute Percentage Error of 7.81, the lowest of all varietals.*
 
 **How long does the model and forecast computation take for all varietals and all folds?**
 
-*\[Your answer here\]*
+*The computation for cross-validation modeling and forecasting took 44.05 seconds elapsed.*
 
 ## 2) NNETAR Model Implementation
 
